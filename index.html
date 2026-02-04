@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Modern Tic Tac Toe - Series Match</title>
+<style>
+/* --- CSS VARIABLES & RESET --- */
+:root {
+--bg-dark: #0f172a;
+--glass-bg: rgba(30, 41, 59, 0.7);
+--glass-border: rgba(255, 255, 255, 0.1);
+--primary-x: #38bdf8; /* Biru Neon */
+--primary-o: #f472b6; /* Pink Neon */
+--success: #4ade80; /* Hijau Menang */
+--draw: #facc15; /* Kuning Seri */
+--text-main: #f8fafc;
+--text-muted: #94a3b8;
+}
+
+* {
+margin: 0;
+padding: 0;
+box-sizing: border-box;
+font-family: 'Inter', 'Segoe UI', sans-serif;
+-webkit-tap-highlight-color: transparent;
+}
+
+body {
+background-color: var(--bg-dark);
+background-image: 
+radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.15) 0px, transparent 50%),
+radial-gradient(at 100% 100%, rgba(244, 114, 182, 0.15) 0px, transparent 50%);
+color: var(--text-main);
+min-height: 100vh;
+display: flex;
+justify-content: center;
+align-items: center;
+padding: 20px;
+}
+
+/* --- CONTAINER UTAMA --- */
+.game-wrapper {
+width: 100%;
+max-width: 480px;
+background: var(--glass-bg);
+backdrop-filter: blur(12px);
+-webkit-backdrop-filter: blur(12px);
+border: 1px solid var(--glass-border);
+border-radius: 24px;
+padding: 24px;
+box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+display: flex;
+flex-direction: column;
+gap: 20px;
+}
+
+/* --- HEADER & PROGRESS BAR --- */
+.header {
+text-align: center;
+}
+
+h1 {
+font-size: 1.8rem;
+font-weight: 800;
+letter-spacing: -0.05em;
+margin-bottom: 5px;
+background: linear-gradient(to right, var(--primary-x), var(--primary-o));
+-webkit-background-clip: text;
+background-clip: text;
+color: transparent;
+}
+
+.match-info {
+display: flex;
+justify-content: space-between;
+font-size: 0.9rem;
+color: var(--text-muted);
+margin-bottom: 8px;
+}
+
+.progress-container {
+width: 100%;
+height: 8px;
+background: rgba(255, 255, 255, 0.1);
+border-radius: 99px;
+overflow: hidden;
+position: relative;
+}
+
+.progress-bar {
+height: 100%;
+width: 0%;
+background: linear-gradient(90deg, var(--primary-x), var(--success));
+border-radius: 99px;
+transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+
+/* --- SCOREBOARD --- */
+.scoreboard {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 15px;
+background: rgba(0, 0, 0, 0.2);
+padding: 12px;
+border-radius: 16px;
+}
+
+.player-score {
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+position: relative;
+}
+
+.player-score.active::after {
+content: '';
+position: absolute;
+bottom: -5px;
+width: 40px;
+height: 3px;
+background: white;
+border-radius: 2px;
+box-shadow: 0 0 8px white;
+}
+
+.p-label {
+font-size: 0.85rem;
+font-weight: 600;
+opacity: 0.8;
+margin-bottom: 4px;
+}
+
+.p-val {
+font-size: 2rem;
+font-weight: 800;
+line-height: 1;
+}
+
+.score-x .p-val { color: var(--primary-x); text-shadow: 0 0 15px rgba(56, 189, 248, 0.4); }
+.score-o .p-val { color: var(--primary-o); text-shadow: 0 0 15px rgba(244, 114, 182, 0.4); }
+
+/* --- GAME BOARD --- */
+.board-container {
+position: relative;
+padding-bottom: 100%; /* Membuat rasio 1:1 */
+width: 100%;
+}
+
+.board {
+position: absolute;
+top: 0; left: 0; right: 0; bottom: 0;
+display: grid;
+grid-template-columns: repeat(3, 1fr);
+gap: 10px;
+}
+
+.cell {
+background: rgba(255, 255, 255, 0.03);
+border-radius: 16px;
+border: 1px solid transparent;
+display: flex;
+justify-content: center;
+align-items: center;
+font-size: 3.5rem;
+font-weight: 700;
+cursor: pointer;
+transition: all 0.2s ease;
+}
+
+.cell:hover {
+background: rgba(255, 255, 255, 0.08);
+transform: scale(0.98);
+}
+
+.cell.x { color: var(--primary-x); }
+.cell.o { color: var(--primary-o); }
+
+/* Animasi Feedback */
+@keyframes popIn {
+0% { transform: scale(0); opacity: 0; }
+70% { transform: scale(1.1); }
+100% { transform: scale(1); opacity: 1; }
+}
+
+.cell span {
+animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+/* Kondisi Menang/Kalah Visual */
+.cell.win {
+background: rgba(74, 222, 128, 0.2);
+border-color: var(--success);
+box-shadow: inset 0 0 20px rgba(74, 222, 128, 0.2);
+}
+
+.cell.win span {
+color: var(--success);
+text-shadow: 0 0 10px var(--success);
+}
+
+/* --- CONTROLS --- */
+.status-msg {
+text-align: center;
+min-height: 24px;
+font-size: 1rem;
+font-weight: 500;
+}
+
+.controls {
+display: flex;
+gap: 12px;
+}
+
+button {
+flex: 1;
+padding: 14px;
+border: none;
+border-radius: 12px;
+font-weight: 600;
+cursor: pointer;
+transition: transform 0.1s;
+font-size: 0.95rem;
+}
+
+button:active { transform: scale(0.96); }
+
+.btn-primary {
+background: white;
+color: var(--bg-dark);
+}
+
+.btn-outline {
+background: transparent;
+border: 1px solid rgba(255, 255, 255, 0.2);
+color: var(--text-muted);
+}
+
+.btn-outline:hover {
+border-color: white;
+color: white;
+}
+
+/* --- MODAL HASIL AKHIR --- */
+.modal-overlay {
+position: fixed;
+top: 0; left: 0; width: 100%; height: 100%;
+background: rgba(15, 23, 42, 0.9);
+display: flex;
+justify-content: center;
+align-items: center;
+z-index: 100;
+opacity: 0;
+pointer-events: none;
+transition: opacity 0.3s;
+}
+
+.modal-overlay.active {
+opacity: 1;
+pointer-events: all;
+}
+
+.modal-card {
+background: #1e293b;
+padding: 40px;
+border-radius: 24px;
+text-align: center;
+border: 1px solid rgba(255,255,255,0.1);
+transform: translateY(20px);
+transition: transform 0.3s;
+max-width: 90%;
+width: 350px;
+}
+
+.modal-overlay.active .modal-card {
+transform: translateY(0);
+}
+
+.modal-title { font-size: 2rem; margin-bottom: 10px; }
+.modal-desc { color: var(--text-muted); margin-bottom: 25px; }
+
+</style>
+</head>
+<body>
+
+<div class="game-wrapper">
+<div class="header">
+<h1>TIC TAC TOE</h1>
+<div class="match-info">
+<span>Series (Best of 5)</span>
+<span id="roundIndicator">Ronde 1 / 5</span>
+</div>
+<!-- PROGRESS BAR: Menggambarkan progress ronde -->
+<div class="progress-container">
+<div class="progress-bar" id="progressBar"></div>
+</div>
+</div>
+
+<div class="scoreboard">
+<div class="player-score score-x active" id="badgeX">
+<span class="p-label">PLAYER X</span>
+<span class="p-val" id="scoreX">0</span>
+</div>
+<div class="player-score score-o" id="badgeO">
+<span class="p-label">PLAYER O</span>
+<span class="p-val" id="scoreO">0</span>
+</div>
+</div>
+
+<div class="status-msg" id="statusMsg">Giliran Player X</div>
+
+<div class="board-container">
+<div class="board" id="board">
+<!-- Grid Cells akan di-generate JS atau statis -->
+<div class="cell" data-idx="0"></div>
+<div class="cell" data-idx="1"></div>
+<div class="cell" data-idx="2"></div>
+<div class="cell" data-idx="3"></div>
+<div class="cell" data-idx="4"></div>
+<div class="cell" data-idx="5"></div>
+<div class="cell" data-idx="6"></div>
+<div class="cell" data-idx="7"></div>
+<div class="cell" data-idx="8"></div>
+</div>
+</div>
+
+<div class="controls">
+<button class="btn-primary" onclick="nextRound()" id="nextRoundBtn">Ronde Selanjutnya</button>
+<button class="btn-outline" onclick="resetSeries()">Reset Series</button>
+</div>
+</div>
+
+<!-- MODAL POPUP -->
+<div class="modal-overlay" id="resultModal">
+<div class="modal-card">
+<h2 class="modal-title" id="modalTitle">🏆 Winner</h2>
+<p class="modal-desc" id="modalDesc">Selamat Player X!</p>
+<button class="btn-primary" onclick="resetSeries()">Main Lagi</button>
+</div>
+</div>
+
+<script>
+// --- KONFIGURASI GAME ---
+const MAX_ROUNDS = 5;
+const WIN_COMBOS = [
+[0, 1, 2], [3, 4, 5], [6, 7, 8], // Horizontal
+[0, 3, 6], [1, 4, 7], [2, 5, 8], // Vertikal
+[0, 4, 8], [2, 4, 6] // Diagonal
+];
+
+// --- STATE VARIABLES ---
+let boardState = Array(9).fill(null);
+let currentPlayer = 'X';
+let isGameActive = true;
+let round = 1;
+let scores = { X: 0, O: 0 };
+
+// --- DOM ELEMENTS ---
+const cells = document.querySelectorAll('.cell');
+const statusMsg = document.getElementById('statusMsg');
+const scoreXEl = document.getElementById('scoreX');
+const scoreOEl = document.getElementById('scoreO');
+const badgeX = document.getElementById('badgeX');
+const badgeO = document.getElementById('badgeO');
+const progressBar = document.getElementById('progressBar');
+const roundIndicator = document.getElementById('roundIndicator');
+const nextRoundBtn = document.getElementById('nextRoundBtn');
+const resultModal = document.getElementById('resultModal');
+
+// --- INITIALIZATION ---
+updateUI();
+
+// --- EVENT LISTENERS ---
+cells.forEach(cell => {
+cell.addEventListener('click', () => handleCellClick(cell));
+});
+
+// --- CORE LOGIC ---
+function handleCellClick(cell) {
+const idx = cell.getAttribute('data-idx');
+
+// Cek apakah sel kosong dan game aktif
+if (boardState[idx] || !isGameActive) return;
+
+// 1. Update State
+boardState[idx] = currentPlayer;
+
+// 2. Render Visual (Markup)
+cell.classList.add(currentPlayer.toLowerCase());
+cell.innerHTML = `<span>${currentPlayer}</span>`;
+
+// 3. Cek Menang/Seri
+checkResult();
+}
+
+function checkResult() {
+let roundWon = false;
+let winningLine = [];
+
+// Cek kombinasi kemenangan
+for (let combo of WIN_COMBOS) {
+const [a, b, c] = combo;
+if (boardState[a] && boardState[a] === boardState[b] && boardState[a] === boardState[c]) {
+roundWon = true;
+winningLine = combo;
+break;
+}
+}
+
+if (roundWon) {
+endRound(true, winningLine);
+return;
+}
+
+// Cek Seri (Board penuh tapi tidak ada pemenang)
+if (!boardState.includes(null)) {
+endRound(false);
+return;
+}
+
+// Ganti Giliran
+currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+updateTurnIndicator();
+}
+
+function endRound(hasWinner, winningLine = []) {
+isGameActive = false;
+
+// Update Progress Bar (Visualisasi penyelesaian soal/ronde)
+updateProgressBar();
+
+if (hasWinner) {
+// Feedback Visual: Highlight Hijau
+winningLine.forEach(idx => {
+cells[idx].classList.add('win');
+});
+
+scores[currentPlayer]++;
+statusMsg.innerHTML = `<span style="color:var(--success)">Ronde ${round} dimenangkan oleh ${currentPlayer}!</span>`;
+} else {
+// Feedback Visual: Seri (Kuning)
+statusMsg.innerHTML = `<span style="color:var(--draw)">Ronde ${round} Seri!</span>`;
+cells.forEach(c => c.style.borderColor = 'var(--draw)');
+}
+
+// Update Skor UI
+scoreXEl.innerText = scores.X;
+scoreOEl.innerText = scores.O;
+
+// Cek apakah Series selesai
+if (round >= MAX_ROUNDS) {
+nextRoundBtn.innerText = "Lihat Hasil Akhir";
+}
+}
+
+function updateTurnIndicator() {
+statusMsg.innerText = `Giliran Player ${currentPlayer}`;
+if (currentPlayer === 'X') {
+badgeX.classList.add('active');
+badgeO.classList.remove('active');
+} else {
+badgeO.classList.add('active');
+badgeX.classList.remove('active');
+}
+}
+
+function updateProgressBar() {
+const progress = (round / MAX_ROUNDS) * 100;
+progressBar.style.width = `${progress}%`;
+}
+
+function nextRound() {
+// Jika Series selesai, tampilkan modal
+if (round >= MAX_ROUNDS && !isGameActive) {
+showFinalResult();
+return;
+}
+
+// Jika ronde belum selesai tapi tombol ditekan (reset paksa ronde ini)
+// Atau lanjut ke ronde berikutnya jika ronde saat ini sudah selesai
+if (!isGameActive) {
+round++;
+}
+
+// Reset Board UI & Logic
+boardState.fill(null);
+isGameActive = true;
+currentPlayer = 'X'; // X selalu jalan duluan di ronde baru
+
+cells.forEach(cell => {
+cell.innerHTML = '';
+cell.classList.remove('x', 'o', 'win');
+cell.style.borderColor = 'transparent';
+});
+
+updateUI();
+}
+
+function updateUI() {
+roundIndicator.innerText = `Ronde ${Math.min(round, MAX_ROUNDS)} / ${MAX_ROUNDS}`;
+updateTurnIndicator();
+if(round <= MAX_ROUNDS) {
+nextRoundBtn.innerText = "Ronde Selanjutnya";
+}
+}
+
+function showFinalResult() {
+const modalTitle = document.getElementById('modalTitle');
+const modalDesc = document.getElementById('modalDesc');
+
+let resultTitle = "";
+let resultDesc = "";
+
+if (scores.X > scores.O) {
+resultTitle = "PLAYER X MENANG! 🎉";
+resultDesc = `Skor Akhir: ${scores.X} - ${scores.O}`;
+modalTitle.style.color = "var(--primary-x)";
+} else if (scores.O > scores.X) {
+resultTitle = "PLAYER O MENANG! 🎉";
+resultDesc = `Skor Akhir: ${scores.O} - ${scores.X}`;
+modalTitle.style.color = "var(--primary-o)";
+} else {
+resultTitle = "SERI! 🤝";
+resultDesc = "Permainan yang sangat seimbang.";
+modalTitle.style.color = "var(--draw)";
+}
+
+modalTitle.innerText = resultTitle;
+modalDesc.innerText = resultDesc;
+resultModal.classList.add('active');
+}
+
+function resetSeries() {
+round = 1;
+scores = { X: 0, O: 0 };
+scoreXEl.innerText = '0';
+scoreOEl.innerText = '0';
+progressBar.style.width = '0%';
+resultModal.classList.remove('active');
+
+// Paksa reset board state
+isGameActive = false; 
+nextRound(); // Ini akan memicu reset board logic dan set isGameActive true
+}
+</script>
+</body>
+</html>
